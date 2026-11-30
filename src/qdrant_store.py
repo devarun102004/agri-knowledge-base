@@ -137,23 +137,62 @@ class QdrantStore:
         vector: list[float],
         limit: int = 5,
         category: str | None = None,
+        crop: str | None = None,
     ) -> list[dict[str, Any]]:
         if limit <= 0:
             raise ValueError("limit must be greater than zero")
-        category_filter = (
-            models.Filter(
-                must=[
-                    models.FieldCondition(
-                        key="category",
-                        match=models.MatchValue(value=category),
-                    )
-                ]
+        must_conditions = []
+        if category:
+            must_conditions.append(
+                models.FieldCondition(
+                    key="category",
+                    match=models.MatchValue(value=category),
+                )
             )
-            if category
-            else None
+        if crop is not None:
+            normalized_crop = crop.strip().casefold()
+            if not normalized_crop:
+                raise ValueError("crop must not be empty")
+            crop_values: set[str] = set()
+            offset = None
+            while True:
+                points, offset = self.client.scroll(
+                    collection_name=self.collection_name,
+                    limit=1000,
+                    with_payload=["crop"],
+                    with_vectors=False,
+                    offset=offset,
+                )
+                for point in points:
+                    value = (point.payload or {}).get("crop")
+                    if not isinstance(value, str):
+                        continue
+                    normalized_value = value.strip().casefold()
+                    parenthetical_variant = normalized_value.startswith(
+                        f"{normalized_crop} ("
+                    ) or normalized_value.startswith(f"{normalized_crop}(")
+                    if normalized_value == normalized_crop or parenthetical_variant:
+                        crop_values.add(value)
+                if offset is None:
+                    break
+            if not crop_values:
+                crop_values.add(crop.strip())
+            must_conditions.append(
+                models.Filter(
+                    should=[
+                        models.FieldCondition(
+                            key="crop",
+                            match=models.MatchValue(value=value),
+                        )
+                        for value in sorted(crop_values)
+                    ]
+                )
+            )
+        search_filter = (
+            models.Filter(must=must_conditions) if must_conditions else None
         )
         recommendation_filter = models.Filter(
-            must=category_filter.must if category_filter else None,
+            must=search_filter.must if search_filter else None,
             must_not=[
                 models.IsEmptyCondition(
                     is_empty=models.PayloadField(key="product"),
@@ -170,7 +209,7 @@ class QdrantStore:
         general_response = self.client.query_points(
             collection_name=self.collection_name,
             query=vector,
-            query_filter=category_filter,
+            query_filter=search_filter,
             limit=limit,
             with_payload=True,
         )

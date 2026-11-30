@@ -15,6 +15,10 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=5)
     parser.add_argument("--collection", default=DEFAULT_QDRANT_COLLECTION)
     parser.add_argument("--category", type=normalize_category, choices=CATEGORIES)
+    parser.add_argument(
+        "--crop",
+        help="Filter results to this crop, including parenthetical crop variants",
+    )
     parser.add_argument("--format", choices=("json", "text"), default="json")
     args = parser.parse_args()
     if args.limit <= 0:
@@ -22,7 +26,7 @@ def main() -> None:
 
     retriever = PesticideRetriever(store=QdrantStore(collection_name=args.collection))
     recommendation = retriever.recommend(
-        args.query, args.limit, category=args.category
+        args.query, args.limit, category=args.category, crop=args.crop
     )
     if args.format == "json":
         print(json.dumps(recommendation, ensure_ascii=False, indent=2))

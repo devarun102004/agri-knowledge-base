@@ -76,7 +76,7 @@ category from the source filename and stores it on each Qdrant chunk:
 
 ```bash
 python -m scripts.categories Tomato
-python -m scripts.search "Tomato early blight" --category fungicide
+python -m scripts.search "early blight" --crop Tomato --category fungicide
 ```
 
 Supported categories are `fertilizer`, `pgr`, `herbicide`, `insecticide`,
