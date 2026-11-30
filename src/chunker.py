@@ -102,7 +102,12 @@ def _chunk_recommendations(
         }
         source_page = re.search(r"PDF pages?\s+(\d+)", fields.get("source page", ""), re.I)
         page_number = int(source_page.group(1)) if source_page else default_page_number
-        disease = fields.get("disease") or fields.get("pest") or fields.get("name of insect")
+        disease = (
+            fields.get("disease")
+            or fields.get("pest")
+            or fields.get("weed species")
+            or fields.get("name of insect")
+        )
         dosage = fields.get("dosage per ha") or fields.get("dosage")
         if not dosage:
             dosage_parts = [
@@ -118,9 +123,9 @@ def _chunk_recommendations(
         metadata = {
             "crop": fields.get("crop", ""),
             "disease": disease or "",
-            "product": fields.get("pesticide name", ""),
+            "product": fields.get("pesticide name") or fields.get("herbicide name", ""),
             "dosage": dosage or "",
-            "waiting_period": fields.get("waiting period", ""),
+            "waiting_period": fields.get("waiting period") or fields.get("waiting period / phi", ""),
             "application_instructions": fields.get("application instructions", ""),
             "name_of_insect": fields.get("name of insect", ""),
             "habitat": fields.get("habitat", ""),
