@@ -106,6 +106,7 @@ def _chunk_recommendations(
             fields.get("disease")
             or fields.get("pest")
             or fields.get("weed species")
+            or fields.get("time of application / purpose")
             or fields.get("name of insect")
         )
         dosage = fields.get("dosage per ha") or fields.get("dosage")
@@ -116,6 +117,7 @@ def _chunk_recommendations(
                     "active ingredient dosage per ha",
                     "formulation dosage per ha",
                     "dilution in water per ha",
+                    "dilution / preparation",
                 )
                 if fields.get(label)
             ]
@@ -123,10 +125,17 @@ def _chunk_recommendations(
         metadata = {
             "crop": fields.get("crop", ""),
             "disease": disease or "",
-            "product": fields.get("pesticide name") or fields.get("herbicide name", ""),
+            "product": (
+                fields.get("pesticide name")
+                or fields.get("herbicide name")
+                or fields.get("pgr name", "")
+            ),
             "dosage": dosage or "",
             "waiting_period": fields.get("waiting period") or fields.get("waiting period / phi", ""),
-            "application_instructions": fields.get("application instructions", ""),
+            "application_instructions": (
+                fields.get("application instructions")
+                or fields.get("time of application / purpose", "")
+            ),
             "name_of_insect": fields.get("name of insect", ""),
             "habitat": fields.get("habitat", ""),
             "surface": fields.get("surface", ""),
