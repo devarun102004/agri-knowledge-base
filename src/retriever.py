@@ -76,6 +76,7 @@ class PesticideRetriever:
                             "name_of_insect",
                             "habitat",
                             "surface",
+                            "text",
                         )
                     )
                 )
