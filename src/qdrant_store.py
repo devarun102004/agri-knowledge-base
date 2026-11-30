@@ -135,21 +135,28 @@ class QdrantStore:
                 )
             ]
         )
-        response = self.client.query_points(
+        recommendation_response = self.client.query_points(
             collection_name=self.collection_name,
             query=vector,
             query_filter=recommendation_filter,
             limit=limit,
             with_payload=True,
         )
-        if not response.points:
-            response = self.client.query_points(
-                collection_name=self.collection_name,
-                query=vector,
-                limit=limit,
-                with_payload=True,
-            )
+        general_response = self.client.query_points(
+            collection_name=self.collection_name,
+            query=vector,
+            limit=limit,
+            with_payload=True,
+        )
+        # Merge both result sets so general reference documents without a
+        # structured product field remain searchable alongside recommendations.
+        points_by_id = {point.id: point for point in recommendation_response.points}
+        for point in general_response.points:
+            points_by_id.setdefault(point.id, point)
+        points = sorted(
+            points_by_id.values(), key=lambda point: point.score or 0, reverse=True
+        )[:limit]
         return [
             {"score": point.score, **(point.payload or {})}
-            for point in response.points
+            for point in points
         ]
