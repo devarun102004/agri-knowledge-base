@@ -135,6 +135,51 @@ class RetrievalTests(unittest.TestCase):
         self.assertEqual(result["source"], "/tmp/maize.pdf")
         self.assertEqual(result["page"], 1)
 
+    def test_qdrant_search_filters_by_crop_and_parenthetical_variants(self) -> None:
+        client = QdrantClient(":memory:")
+        vector = [1.0] + [0.0] * 383
+        store = QdrantStore(collection_name="test_crop_filter", client=client)
+        client.upsert(
+            collection_name="test_crop_filter",
+            points=[
+                models.PointStruct(
+                    id=1,
+                    vector=vector,
+                    payload={
+                        "crop": "Rose",
+                        "category": "insecticide",
+                        "product": "A",
+                    },
+                ),
+                models.PointStruct(
+                    id=2,
+                    vector=vector,
+                    payload={
+                        "crop": "Rose (Ornamental)",
+                        "category": "insecticide",
+                        "product": "B",
+                    },
+                ),
+                models.PointStruct(
+                    id=3,
+                    vector=vector,
+                    payload={
+                        "crop": "Tomato",
+                        "category": "insecticide",
+                        "product": "C",
+                    },
+                ),
+            ],
+            wait=True,
+        )
+
+        results = store.search(vector, category="insecticide", crop="rose")
+
+        self.assertEqual(
+            {result["crop"] for result in results},
+            {"Rose", "Rose (Ornamental)"},
+        )
+
     def test_reingesting_document_removes_stale_qdrant_chunks(self) -> None:
         client = QdrantClient(":memory:")
         vector = [1.0] + [0.0] * 383
@@ -296,7 +341,7 @@ class RetrievalTests(unittest.TestCase):
         }
         self.assertEqual(
             indexed_fields,
-            {"document_id", "document_revision", "product"},
+            {"document_id", "document_revision", "product", "category", "crop"},
         )
 
     def test_rejects_empty_query_and_nonpositive_limit(self) -> None:

@@ -61,6 +61,7 @@ class PesticideRetriever:
         query: str,
         limit: int = 5,
         category: str | None = None,
+        crop: str | None = None,
     ) -> list[dict[str, Any]]:
         if not query.strip():
             raise ValueError("query must not be empty")
@@ -69,7 +70,10 @@ class PesticideRetriever:
         vector = self.embedding_model.embed(query)
         normalized_category = normalize_category(category) if category else None
         results = self.store.search(
-            vector, max(limit * 10, 50), category=normalized_category
+            vector,
+            max(limit * 10, 50),
+            category=normalized_category,
+            crop=crop,
         )
         query_tokens = _tokens(query)
         if query_tokens and any(result.get("product") for result in results):
@@ -115,8 +119,9 @@ class PesticideRetriever:
         query: str,
         limit: int = 5,
         category: str | None = None,
+        crop: str | None = None,
     ) -> dict[str, Any]:
-        results = self.search(query, limit, category=category)
+        results = self.search(query, limit, category=category, crop=crop)
         return {
             "query": query,
             "recommendations": [
