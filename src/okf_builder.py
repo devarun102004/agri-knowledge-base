@@ -4,6 +4,7 @@ from typing import Any
 
 import yaml
 
+from src.categories import infer_category
 from src.pdf_extractor import ExtractedDocument
 
 OKF_FORMAT = "okf"
@@ -65,6 +66,7 @@ def build_okf_document(
         "document_id": document_id,
         "source": str(source_path),
         "title": source_path.stem,
+        "category": infer_category(source_path),
         "media_type": extraction.media_type,
         "page_count": len(pages),
         "table_count": table_count,

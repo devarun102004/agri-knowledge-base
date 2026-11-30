@@ -1,6 +1,7 @@
 import re
 from typing import Any
 
+from src.categories import normalize_category
 from src.embedding_model import EmbeddingModel
 from src.qdrant_store import QdrantStore
 
@@ -55,13 +56,21 @@ class PesticideRetriever:
         self.store = store or QdrantStore()
         self.embedding_model = embedding_model or EmbeddingModel()
 
-    def search(self, query: str, limit: int = 5) -> list[dict[str, Any]]:
+    def search(
+        self,
+        query: str,
+        limit: int = 5,
+        category: str | None = None,
+    ) -> list[dict[str, Any]]:
         if not query.strip():
             raise ValueError("query must not be empty")
         if limit <= 0:
             raise ValueError("limit must be greater than zero")
         vector = self.embedding_model.embed(query)
-        results = self.store.search(vector, max(limit * 10, 50))
+        normalized_category = normalize_category(category) if category else None
+        results = self.store.search(
+            vector, max(limit * 10, 50), category=normalized_category
+        )
         query_tokens = _tokens(query)
         if query_tokens and any(result.get("product") for result in results):
             def lexical_match(result: dict[str, Any]) -> tuple[int, int]:
@@ -101,13 +110,19 @@ class PesticideRetriever:
                 ]
         return results[:limit]
 
-    def recommend(self, query: str, limit: int = 5) -> dict[str, Any]:
-        results = self.search(query, limit)
+    def recommend(
+        self,
+        query: str,
+        limit: int = 5,
+        category: str | None = None,
+    ) -> dict[str, Any]:
+        results = self.search(query, limit, category=category)
         return {
             "query": query,
             "recommendations": [
                 {
                     "crop": result.get("crop"),
+                    "category": result.get("category"),
                     "disease_or_pest": result.get("disease"),
                     "product": result.get("product"),
                     "active_ingredient": result.get("active_ingredient"),
