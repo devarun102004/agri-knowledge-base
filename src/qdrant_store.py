@@ -40,7 +40,13 @@ class QdrantStore:
                     distance=models.Distance.COSINE,
                 ),
             )
-        for field_name in ("document_id", "document_revision", "product"):
+        for field_name in (
+            "document_id",
+            "document_revision",
+            "product",
+            "category",
+            "crop",
+        ):
             self.client.create_payload_index(
                 collection_name=self.collection_name,
                 field_name=field_name,
@@ -68,6 +74,7 @@ class QdrantStore:
                 "document_revision": revision,
                 "source": document["source"],
                 "title": document["title"],
+                "category": document.get("category"),
                 "media_type": document["media_type"],
                 "ordinal": chunk["ordinal"],
                 "text": chunk["text"],
@@ -125,10 +132,28 @@ class QdrantStore:
         )
         return len(points)
 
-    def search(self, vector: list[float], limit: int = 5) -> list[dict[str, Any]]:
+    def search(
+        self,
+        vector: list[float],
+        limit: int = 5,
+        category: str | None = None,
+    ) -> list[dict[str, Any]]:
         if limit <= 0:
             raise ValueError("limit must be greater than zero")
+        category_filter = (
+            models.Filter(
+                must=[
+                    models.FieldCondition(
+                        key="category",
+                        match=models.MatchValue(value=category),
+                    )
+                ]
+            )
+            if category
+            else None
+        )
         recommendation_filter = models.Filter(
+            must=category_filter.must if category_filter else None,
             must_not=[
                 models.IsEmptyCondition(
                     is_empty=models.PayloadField(key="product"),
@@ -145,6 +170,7 @@ class QdrantStore:
         general_response = self.client.query_points(
             collection_name=self.collection_name,
             query=vector,
+            query_filter=category_filter,
             limit=limit,
             with_payload=True,
         )
@@ -160,3 +186,44 @@ class QdrantStore:
             {"score": point.score, **(point.payload or {})}
             for point in points
         ]
+
+    def categories_for_crop(self, crop: str) -> list[str]:
+        """Return categories that have structured records for an exact crop name."""
+        if not crop.strip():
+            raise ValueError("crop must not be empty")
+        crop_variants = sorted(
+            {
+                crop.strip(),
+                crop.strip().title(),
+                crop.strip().lower(),
+                crop.strip().upper(),
+            }
+        )
+        crop_filter = models.Filter(
+            should=[
+                models.FieldCondition(
+                    key="crop",
+                    match=models.MatchValue(value=crop_variant),
+                )
+                for crop_variant in crop_variants
+            ]
+        )
+        found: set[str] = set()
+        offset = None
+        while True:
+            points, offset = self.client.scroll(
+                collection_name=self.collection_name,
+                scroll_filter=crop_filter,
+                limit=256,
+                with_payload=["category"],
+                with_vectors=False,
+                offset=offset,
+            )
+            found.update(
+                str(point.payload["category"])
+                for point in points
+                if point.payload and point.payload.get("category")
+            )
+            if offset is None:
+                break
+        return sorted(found)

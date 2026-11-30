@@ -70,6 +70,18 @@ Verify any product against its current local registration and label. This PoC
 retrieves evidence; it does not prescribe application rates or replace
 professional/local guidance.
 
+List the indexed recommendation categories for a crop name (crop matching ignores
+capitalization), then filter retrieval to one category. Ingestion assigns the
+category from the source filename and stores it on each Qdrant chunk:
+
+```bash
+python -m scripts.categories Tomato
+python -m scripts.search "Tomato early blight" --category fungicide
+```
+
+Supported categories are `fertilizer`, `pgr`, `herbicide`, `insecticide`,
+`bio-insecticide`, `fungicide`, and `bio-fungicide`.
+
 ## 4. End-to-end checks
 
 ```bash
